@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trabalho IA - Perceptron Dashboard</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+
+        :root {
+            --bg-main: #121212;
+            --bg-card: #1e1e1e;
+            --primary: #7c3aed;
+            --primary-hover: #6d28d9;
+            --accent-green: #10b981;
+            --accent-red: #ef4444;
+            --text-main: #e5e7eb;
+            --text-muted: #9ca3af;
+            --border-color: #333333;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            margin: 0; padding: 30px;
+            line-height: 1.5;
+        }
+
+        .container { max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: 380px 1fr; gap: 25px; }
+        @media (max-width: 900px) { .container { grid-template-columns: 1fr; } }
+
+        .card {
+            background-color: var(--bg-card);
+            padding: 25px;
+            border-radius: 16px; /* Bordas bem arredondadas */
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3), 0 4px 6px -2px rgba(0, 0, 0, 0.1); /* Sombra suave */
+            border: 1px solid var(--border-color);
+            margin-bottom: 25px;
+        }
+        h2 {
+            margin-top: 0; color: var(--text-main); font-size: 1.25rem; font-weight: 600;
+            border-bottom: 2px solid var(--border-color); padding-bottom: 15px; margin-bottom: 20px;
+            letter-spacing: 0.5px;
+        }
+
+        .controls { display: flex; flex-direction: column; gap: 15px; }
+        label { font-weight: 500; color: var(--text-muted); font-size: 0.9rem; }
+        input {
+            padding: 12px; border-radius: 8px; border: 2px solid var(--border-color);
+            background-color: #2d2d2d; color: var(--text-main); font-size: 1rem; outline: none; transition: 0.3s;
+        }
+        input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.2); }
+
+        button {
+            padding: 12px 16px; border-radius: 8px; border: none; cursor: pointer;
+            background-color: var(--primary); color: white; font-weight: 600; font-size: 0.95rem;
+            transition: all 0.2s ease-in-out; text-transform: uppercase; letter-spacing: 0.5px;
+        }
+        button:hover { background-color: var(--primary-hover); transform: translateY(-2px); box-shadow: 0 4px 12px rgba(124, 58, 237, 0.3); }
+        button:active { transform: translateY(0); }
+        button.reset { background-color: transparent; border: 2px solid var(--accent-red); color: var(--accent-red); }
+        button.reset:hover { background-color: var(--accent-red); color: white; box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3); }
+        button.converge { background: linear-gradient(135deg, var(--accent-green), #059669); } /* Degradê no verde */
+
+        .weights-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 20px; }
+        .weight-box {
+            background: #2d2d2d; padding: 12px; border-radius: 10px; text-align: center; border: 1px solid var(--border-color);
+        }
+        .weight-box label { font-size: 0.7rem; color: var(--text-muted); letter-spacing: 1px; }
+        .weight-box span { font-size: 1.1rem; font-weight: 700; color: var(--accent-green); display: block; margin-top: 5px; font-family: monospace; }
+        #bias { color: #f472b6; }
+
+
+        #status-text { text-align: center; font-weight: 600; margin-bottom: 0; padding: 10px; border-radius: 8px; background: #2d2d2d; border: 1px solid var(--border-color); }
+        #log-box {
+            background: #0f0f0f; color: #a7f3d0; font-family: 'Fira Code', monospace; padding: 15px;
+            height: 160px; overflow-y: auto; border-radius: 8px; border: 1px solid var(--border-color);
+            font-size: 0.85rem; margin-top: 25px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.5);
+        }
+        #test-result { background: #2d2d2d; border: 1px solid var(--border-color); color: var(--text-main); }
+
+
+        .table-container { max-height: 420px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 12px; }
+        table { width: 100%; border-collapse: separate; border-spacing: 0; }
+        th, td { padding: 12px 15px; text-align: left; border-bottom: 1px solid var(--border-color); }
+        th { background-color: #262626; color: var(--text-muted); font-weight: 600; position: sticky; top: 0; text-transform: uppercase; font-size: 0.8rem; }
+        td { font-size: 0.9rem; color: var(--text-muted); }
+        td b { color: var(--text-main); }
+        tr:hover td { background-color: #2d2d2d; }
+
+
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg-card); }
+        ::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+
+    <div class="left-col">
+        <div class="card">
+            <h2>1. Configuração</h2>
+            <div class="controls">
+                <label>Taxa de Aprendizado (η):</label>
+                <input type="number" id="lr" value="0.1" step="0.01">
+                <button class="reset" onclick="setup()">Inicializar / Resetar</button>
+            </div>
+
+            <div class="weights-grid">
+                <div class="weight-box"><label>w1</label><span id="w1">0.00</span></div>
+                <div class="weight-box"><label>w2</label><span id="w2">0.00</span></div>
+                <div class="weight-box"><label>w3</label><span id="w3">0.00</span></div>
+                <div class="weight-box"><label>Bias</label><span id="bias">0.00</span></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>2. Treinamento</h2>
+            <div class="controls">
+                <button onclick="train(1)">+1 Época</button>
+                <button onclick="train(100)">+100 Épocas</button>
+                <button class="converge" onclick="train(0, true)">Rodar até Convergir</button>
+            </div>
+            <p id="status-text" style="text-align: center; font-weight: bold; margin-bottom: 0;">Aguardando...</p>
+        </div>
+
+        <div class="card">
+            <h2>3. Teste</h2>
+            <button style="width:100%" onclick="test()">Testar Modelo</button>
+            <div id="test-result"></div>
+        </div>
+
+        <div id="log-box">Log do Sistema...</div>
+    </div>
+
+    <div class="right-col">
+
+        <div class="card">
+            <h2>Gráfico de Convergência</h2>
+            <div style="height: 250px;">
+                <canvas id="errorChart"></canvas>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Dados (Dataset Sintético)</h2>
+            <div class="table-container">
+                <table id="data-table">
+                    <thead>
+                    <tr><th>ID</th><th>x1</th><th>x2</th><th>x3</th><th>Y (Real)</th></tr>
+                    </thead>
+                    <tbody><tr><td colspan="5">Carregando...</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- LÓGICA DO JAVASCRIPT ---
+    let myChart = null;
+    let chartEnabled = false;
+
+
+    function initChartSafe() {
+        if (typeof Chart === 'undefined') {
+            log("AVISO: Chart.js não carregou. O gráfico ficará desativado.");
+            return;
+        }
+        try {
+            const ctx = document.getElementById('errorChart').getContext('2d');
+            myChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Erros',
+                        data: [],
+                        borderColor: '#ef4444',
+                        backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                        fill: true,
+                        tension: 0.1
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    scales: { y: { beginAtZero: true } }
+                }
+            });
+            chartEnabled = true;
+        } catch (e) {
+            log("Erro ao criar gráfico: " + e.message);
+        }
+    }
+
+    function log(msg) {
+        const box = document.getElementById('log-box');
+        box.innerHTML += `> ${msg}<br>`;
+        box.scrollTop = box.scrollHeight;
+    }
+
+    function updateWeights(w, b) {
+        document.getElementById('w1').innerText = w[0].toFixed(2);
+        document.getElementById('w2').innerText = w[1].toFixed(2);
+        document.getElementById('w3').innerText = w[2].toFixed(2);
+        document.getElementById('bias').innerText = b.toFixed(2);
+    }
+
+    async function setup() {
+        try {
+            const lr = document.getElementById('lr').value;
+            const res = await fetch('/setup', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ learning_rate: lr })
+            });
+            const data = await res.json();
+
+            updateWeights(data.weights, data.bias);
+            log("Sistema Reiniciado.");
+            document.getElementById('status-text').innerText = "Pronto";
+            document.getElementById('status-text').style.color = "black";
+            document.getElementById('test-result').style.display = 'none';
+
+            // reseta gráfico se existir
+            if(chartEnabled && myChart) {
+                myChart.data.labels = [];
+                myChart.data.datasets[0].data = [];
+                myChart.update();
+            }
+
+            // tabela
+            const tbody = document.querySelector('#data-table tbody');
+            tbody.innerHTML = '';
+            data.dataset_preview.forEach(row => {
+                tbody.innerHTML += `<tr>
+                    <td>${row.id}</td>
+                    <td>${row.inputs[0]}</td><td>${row.inputs[1]}</td><td>${row.inputs[2]}</td>
+                    <td><b>${row.label}</b></td>
+                </tr>`;
+            });
+        } catch (e) {
+            log("Erro de conexão: " + e);
+        }
+    }
+
+    async function train(epochs, converge=false) {
+        document.getElementById('status-text').innerText = "Treinando...";
+        try {
+            const res = await fetch('/train', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ epochs: epochs, converge: converge })
+            });
+            const data = await res.json();
+
+            if(data.error) { alert(data.error); return; }
+
+            updateWeights(data.final_weights, data.final_bias);
+
+            // Atualiza gráfico seguramente
+            if(chartEnabled && myChart) {
+                const currentLen = myChart.data.labels.length;
+                const newLabels = data.errors.map((_, i) => currentLen + i + 1);
+                myChart.data.labels = myChart.data.labels.concat(newLabels);
+                myChart.data.datasets[0].data = myChart.data.datasets[0].data.concat(data.errors);
+                myChart.update();
+            }
+
+            const lastError = data.errors[data.errors.length - 1];
+            log(`Rodou +${data.epochs_run} eps. Erro Final: ${lastError}`);
+
+            if(lastError === 0) {
+                document.getElementById('status-text').innerText = "CONVERGIU! (0 Erros)";
+                document.getElementById('status-text').style.color = "green";
+            } else {
+                document.getElementById('status-text').innerText = "Pausado (Com Erros)";
+                document.getElementById('status-text').style.color = "orange";
+            }
+        } catch (e) {
+            log("Erro no treino: " + e);
+        }
+    }
+
+    async function test() {
+        try {
+            const res = await fetch('/test', { method: 'POST' });
+            const data = await res.json();
+
+            const div = document.getElementById('test-result');
+            div.style.display = 'block';
+            div.innerHTML = `<b>Acurácia: ${data.accuracy.toFixed(1)}%</b><br><hr>`;
+
+            data.details.forEach(d => {
+                const color = d.correct ? 'green' : 'red';
+                div.innerHTML += `<div style="color:${color}; font-size:0.85rem; margin-bottom:4px;">
+                    [${d.inputs.join(', ')}] -> ${d.predicted} (${d.correct ? 'OK' : 'ERRO'})
+                </div>`;
+            });
+        } catch(e) { log("Erro no teste: " + e); }
+    }
+
+    // inicialização Segura
+    document.addEventListener('DOMContentLoaded', function() {
+        initChartSafe();
+        setup();
+    });
+</script>
+
+</body>
+</html>

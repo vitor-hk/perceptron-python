@@ -1,0 +1,13 @@
+# IDE (PyCharm / IntelliJ)
+*.iml
+.idea/
+
+# Python e ambiente virtual
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# macOS
+.DS_Store
